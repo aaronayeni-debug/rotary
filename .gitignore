@@ -8,3 +8,4 @@ coverage/
 !.env.example
 *.md
 src/components/DocumentationTab.tsx
+SUPABASE_SCHEMA.sql
