@@ -12,11 +12,12 @@ import {
   ShieldAlert,
   Coins,
   TrendingUp,
+  ShieldCheck,
 } from 'lucide-react';
 import { FundSummary, SystemSettings } from '../types/microcredit';
 import { formatNGN } from '../utils/calculator';
 
-type TabKey = 'dashboard' | 'beneficiaries' | 'loans' | 'repayments' | 'docs' | 'portfolio';
+type TabKey = 'dashboard' | 'beneficiaries' | 'loans' | 'repayments' | 'docs' | 'portfolio' | 'admin';
 
 interface SidebarProps {
   settings: SystemSettings;
@@ -25,14 +26,16 @@ interface SidebarProps {
   summary: FundSummary;
   onOpenSettings: () => void;
   onResetData: () => void;
+  isSuperAdmin: boolean;
 }
 
-const NAV_ITEMS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+const NAV_ITEMS: { key: TabKey; label: string; icon: React.ReactNode; danger?: boolean }[] = [
   { key: 'dashboard',     label: 'Dashboard',          icon: <LayoutDashboard className="w-4.5 h-4.5" /> },
   { key: 'beneficiaries', label: 'Beneficiaries',      icon: <Users className="w-4.5 h-4.5" /> },
   { key: 'loans',         label: 'Loan Portfolio',     icon: <Banknote className="w-4.5 h-4.5" /> },
   { key: 'repayments',    label: 'Repayment Ledger',   icon: <Receipt className="w-4.5 h-4.5" /> },
   { key: 'docs',          label: 'Documentation',      icon: <BookOpen className="w-4.5 h-4.5" /> },
+  { key: 'admin',         label: 'Admin Console',      icon: <ShieldCheck className="w-4.5 h-4.5" />, danger: true },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -42,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   summary,
   onOpenSettings,
   onResetData,
+  isSuperAdmin,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -76,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map(({ key, label, icon }) => {
+        {NAV_ITEMS.filter(({ key }) => key !== 'admin' || isSuperAdmin).map(({ key, label, icon, danger }) => {
           const isActive = activeTab === key || (key === 'beneficiaries' && activeTab === 'portfolio');
           return (
             <button
@@ -84,11 +88,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => handleNav(key)}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer text-left ${
                 isActive
-                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 font-bold'
+                  ? danger
+                    ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/20 font-bold'
+                    : 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 font-bold'
+                  : danger
+                  ? 'text-rose-400 hover:text-rose-200 hover:bg-rose-500/15'
                   : 'text-slate-300 hover:text-white hover:bg-white/8'
               }`}
             >
-              <span className={isActive ? 'text-slate-950' : 'text-slate-400'}>{icon}</span>
+              <span className={isActive ? (danger ? 'text-white' : 'text-slate-950') : (danger ? 'text-rose-400' : 'text-slate-400')}>{icon}</span>
               {label}
             </button>
           );

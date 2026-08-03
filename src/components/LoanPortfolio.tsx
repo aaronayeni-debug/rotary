@@ -1,20 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+
 import { Loan, Beneficiary } from '../types/microcredit';
 import { formatNGN, generateAmortizationSchedule } from '../utils/calculator';
-import { 
-  Banknote, 
-  Search, 
-  Plus, 
-  Calendar, 
-  Clock, 
-  CheckCircle2, 
-  AlertCircle, 
-  Coins, 
-  ArrowUpRight, 
-  FileText, 
+import { buildWhatsAppUrl, disbursementWhatsAppMessage } from '../utils/whatsapp';
+import {
+  Banknote,
+  Search,
+  Plus,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Coins,
+  ArrowUpRight,
+  FileText,
   X,
   FileSpreadsheet,
-  FolderOpen
+  FolderOpen,
+  User,
+  Zap,
+  MessageCircle,
+  Copy,
+  Check,
+  Building2,
 } from 'lucide-react';
 
 interface LoanPortfolioProps {
@@ -45,17 +53,9 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Active' | 'Completed' | 'Defaulted'>('ALL');
   const [isDisburseModalOpen, setIsDisburseModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (isDisburseModalOpen) {
-      const originalStyle = window.getComputedStyle(document.body).overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
-  }, [isDisburseModalOpen]);
-
+  const [disbursedLoan, setDisbursedLoan] = useState<Loan | null>(null);
+  const [disbursedBeneficiary, setDisbursedBeneficiary] = useState<Beneficiary | null>(null);
+  const [waCopied, setWaCopied] = useState(false);
   // Form State
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState('');
   const [principal, setPrincipal] = useState(100000);
@@ -118,6 +118,18 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
       setErrorMsg(result.message);
     } else {
       setIsDisburseModalOpen(false);
+      // Find the newly created loan and beneficiary for WhatsApp confirmation
+      const ben = beneficiaries.find((b) => b.id === selectedBeneficiaryId);
+      // Loans are passed by parent; use a tiny timeout to let parent update state
+      setTimeout(() => {
+        const newLoan = loans
+          .filter((l) => l.beneficiaryId === selectedBeneficiaryId)
+          .sort((a, b) => b.disbursementDate.localeCompare(a.disbursementDate))[0];
+        if (ben && newLoan) {
+          setDisbursedLoan(newLoan);
+          setDisbursedBeneficiary(ben);
+        }
+      }, 300);
       setSelectedBeneficiaryId('');
     }
   };
@@ -127,12 +139,15 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
       {/* Header Banner */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-md border border-emerald-200">
+            0% Interest Revolving Pool
+          </span>
+          <h2 className="text-xl font-black text-slate-900 mt-1 flex items-center gap-2">
             <Banknote className="w-6 h-6 text-emerald-600" />
             Microcredit Loan Portfolio
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            0% Interest Social Model | Available Cash Pool: <span className="font-bold text-emerald-600">{formatNGN(availableCashPool)}</span>
+            Available Disburse Pool: <span className="font-extrabold text-emerald-700">{formatNGN(availableCashPool)}</span>
           </p>
         </div>
 
@@ -144,47 +159,47 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
             setIsDisburseModalOpen(true);
           }}
           disabled={availableCashPool < 100000}
-          className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition-all flex items-center gap-2 text-sm"
+          className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs cursor-pointer min-h-[44px]"
         >
-          <ArrowUpRight className="w-4 h-4" />
-          Disburse New Loan (₦100,000)
+          <Zap className="w-4 h-4 text-amber-300" />
+          <span>Disburse Loan (₦100,000)</span>
         </button>
       </div>
 
       {/* Filter & Search Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search loan ID or beneficiary..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
           />
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
           <button
             onClick={() => setStatusFilter('ALL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              statusFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              statusFilter === 'ALL' ? 'bg-[#00246B] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             All Loans ({loans.length})
           </button>
           <button
             onClick={() => setStatusFilter('Active')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              statusFilter === 'Active' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              statusFilter === 'Active' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             Active ({loans.filter((l) => l.status === 'Active').length})
           </button>
           <button
             onClick={() => setStatusFilter('Completed')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              statusFilter === 'Completed' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              statusFilter === 'Completed' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             Completed ({loans.filter((l) => l.status === 'Completed').length})
@@ -192,228 +207,129 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
         </div>
       </div>
 
-      {/* Loans Table & Mobile Cards */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-3.5 sm:p-0">
-        {/* Mobile View Cards */}
-        <div className="block md:hidden space-y-3.5">
-          {filteredLoans.map((l) => {
-            const ben = beneficiaries.find((b) => b.id === l.beneficiaryId);
-            const totalPaid = l.repayments.reduce((acc, r) => acc + r.amountPaid, 0);
-            const paidPct = Math.round((totalPaid / l.amount) * 100);
+      {/* Loan Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredLoans.map((l) => {
+          const ben = beneficiaries.find((b) => b.id === l.beneficiaryId);
+          const totalPaid = l.repayments.reduce((acc, r) => acc + r.amountPaid, 0);
+          const paidPct = Math.round((totalPaid / l.amount) * 100);
 
-            return (
-              <div
-                key={`mobile-loan-${l.id}`}
-                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5 shadow-xs hover:border-slate-300 transition-colors"
-              >
-                {/* Header Row */}
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          return (
+            <div
+              key={l.id}
+              className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between overflow-hidden"
+            >
+              {/* Top Row: Loan ID & Status */}
+              <div className="p-5 border-b border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-extrabold text-amber-950 bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200/80">
+                    <span className="font-mono text-xs font-extrabold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
                       {l.id}
                     </span>
-                    <span className="text-slate-400 font-mono text-[11px]">{l.disbursementDate}</span>
+                    <span className="text-[11px] text-slate-400 font-mono">{l.disbursementDate}</span>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                       l.status === 'Active'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
                         : l.status === 'Completed'
-                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                        : 'bg-rose-100 text-rose-800 border border-rose-200'
+                        ? 'bg-blue-100 text-blue-800 border-blue-200'
+                        : 'bg-rose-100 text-rose-800 border-rose-200'
                     }`}
                   >
                     {l.status === 'Active' && <Clock className="w-3 h-3" />}
                     {l.status === 'Completed' && <CheckCircle2 className="w-3 h-3" />}
-                    <span>{l.status}</span>
+                    {l.status}
                   </span>
                 </div>
 
-                {/* Beneficiary Name & Business */}
+                {/* Beneficiary Details */}
                 <div>
-                  <h4 className="font-extrabold text-slate-900 text-base">{ben?.name || 'Unknown'}</h4>
-                  <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                    <span className="font-medium">{ben?.businessType}</span>
-                    <span>•</span>
-                    <span className="font-bold text-amber-900">Cohort {ben?.cohort}</span>
+                  <h3 className="font-extrabold text-slate-900 text-base leading-snug">{ben?.name || 'Unknown'}</h3>
+                  <div className="flex items-center justify-between text-xs text-slate-500 mt-0.5">
+                    <span className="truncate">{ben?.businessType}</span>
+                    <span className="bg-amber-100 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 rounded border border-amber-200 shrink-0">
+                      Cohort {ben?.cohort}
+                    </span>
                   </div>
                 </div>
 
-                {/* Financial Grid */}
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                {/* Principal & Installment Financials */}
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1">
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Principal</span>
-                    <span className="font-extrabold text-slate-900 text-sm mt-0.5 block">{formatNGN(l.amount)}</span>
+                    <span className="font-black text-slate-900 text-sm">{formatNGN(l.amount)}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Monthly EMI</span>
-                    <span className="font-extrabold text-slate-800 text-sm mt-0.5 block">{formatNGN(l.monthlyInstallment)}</span>
+                    <span className="font-extrabold text-slate-800 text-sm">{formatNGN(l.monthlyInstallment)}</span>
                   </div>
                 </div>
 
                 {/* Recovery Progress Bar */}
-                <div className="space-y-1.5 text-xs bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100/80">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-emerald-900 font-bold">Recovered: <strong>{formatNGN(totalPaid)}</strong></span>
-                    <span className="font-extrabold text-emerald-950">{paidPct}%</span>
+                <div className="bg-emerald-50/70 p-3 rounded-xl border border-emerald-100 space-y-1.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-emerald-900 font-medium">Recovered: <strong>{formatNGN(totalPaid)}</strong></span>
+                    <span className="font-black text-emerald-950 text-xs">{paidPct}%</span>
                   </div>
                   <div className="w-full bg-emerald-200/60 rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-emerald-600 h-full rounded-full transition-all duration-300"
+                      className="bg-emerald-600 h-full rounded-full transition-all duration-500"
                       style={{ width: `${Math.min(100, paidPct)}%` }}
                     />
                   </div>
                 </div>
-
-                {/* Actions Bar */}
-                <div className="pt-1 flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => onViewPortfolio(l.beneficiaryId)}
-                    className="flex-1 py-2.5 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5 min-h-[44px] transition-colors shadow-xs"
-                  >
-                    <FolderOpen className="w-4 h-4 shrink-0" />
-                    <span>View Portfolio</span>
-                  </button>
-
-                  <button
-                    onClick={() => onViewSchedule(l)}
-                    className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer min-h-[44px] transition-colors"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Schedule</span>
-                  </button>
-
-                  <button
-                    onClick={() => onExportLoanCSV(l)}
-                    className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors border border-slate-200"
-                    title="Export Schedule CSV"
-                  >
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                  </button>
-                </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Desktop View Table */}
-        <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200">
-          <table className="w-full text-xs text-left min-w-[950px]">
-            <thead className="bg-slate-900 text-slate-200 font-semibold border-b border-slate-800">
-              <tr>
-                <th className="py-3 px-4 min-w-[100px] whitespace-nowrap">Loan ID</th>
-                <th className="py-3 px-4 min-w-[200px]">Beneficiary & Business</th>
-                <th className="py-3 px-4 min-w-[130px] whitespace-nowrap">Principal Amount</th>
-                <th className="py-3 px-4 min-w-[130px] whitespace-nowrap">Monthly EMI</th>
-                <th className="py-3 px-4 min-w-[120px] whitespace-nowrap">Disbursed Date</th>
-                <th className="py-3 px-4 min-w-[150px] whitespace-nowrap">Repayment Progress</th>
-                <th className="py-3 px-4 min-w-[110px] whitespace-nowrap">Status</th>
-                <th className="py-3 px-4 text-right min-w-[200px] whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {filteredLoans.map((l) => {
-                const b = beneficiaries.find((ben) => ben.id === l.beneficiaryId);
-                const totalPaid = l.repayments.reduce((acc, r) => acc + r.amountPaid, 0);
-                const paidPct = Math.round((totalPaid / l.amount) * 100);
+              {/* Action Buttons */}
+              <div className="p-4 bg-slate-50/60 border-t border-slate-100 flex items-center gap-2">
+                <button
+                  onClick={() => onViewPortfolio(l.beneficiaryId)}
+                  className="flex-1 py-2 px-3 bg-[#00246B] hover:bg-blue-900 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px]"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Portfolio</span>
+                </button>
 
-                return (
-                  <tr key={l.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                      {l.id}
-                    </td>
+                <button
+                  onClick={() => onViewSchedule(l)}
+                  className="py-2 px-3 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer min-h-[38px]"
+                >
+                  <FileText className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Schedule</span>
+                </button>
 
-                    <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-slate-900 whitespace-nowrap">{b ? b.name : 'Unknown'}</div>
-                      <div className="text-slate-500 text-[11px] truncate max-w-xs">{b ? b.businessType : ''}</div>
-                    </td>
+                <button
+                  onClick={() => onExportLoanCSV(l)}
+                  className="p-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl cursor-pointer min-h-[38px] transition-all"
+                  title="Export Schedule CSV"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
 
-                    <td className="py-3.5 px-4 font-extrabold text-slate-900 whitespace-nowrap">
-                      {formatNGN(l.amount)}
-                    </td>
-
-                    <td className="py-3.5 px-4 font-semibold text-slate-700 whitespace-nowrap">
-                      {formatNGN(l.monthlyInstallment)} / mo
-                    </td>
-
-                    <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px] whitespace-nowrap">
-                      {l.disbursementDate}
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center justify-between text-[11px] mb-1 gap-2">
-                        <span className="text-slate-500 font-mono">{formatNGN(totalPaid)}</span>
-                        <span className="font-bold text-slate-900">{paidPct}%</span>
-                      </div>
-                      <div className="w-24 bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-emerald-500 h-full rounded-full"
-                          style={{ width: `${Math.min(100, paidPct)}%` }}
-                        />
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${
-                          l.status === 'Active'
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : l.status === 'Completed'
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                            : 'bg-rose-100 text-rose-800 border border-rose-200'
-                        }`}
-                      >
-                        {l.status === 'Active' && <Clock className="w-3 h-3" />}
-                        {l.status === 'Completed' && <CheckCircle2 className="w-3 h-3" />}
-                        {l.status}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <button
-                          onClick={() => onViewPortfolio(l.beneficiaryId)}
-                          className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-lg text-[11px] cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          Portfolio
-                        </button>
-                        <button
-                          onClick={() => onViewSchedule(l)}
-                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <FileText className="w-3 h-3 text-amber-400" />
-                          <span>Schedule</span>
-                        </button>
-                        <button
-                          onClick={() => onExportLoanCSV(l)}
-                          className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg cursor-pointer transition-colors"
-                          title="Export Schedule CSV"
-                        >
-                          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-
-              {filteredLoans.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
-                    No loan records match the filter criteria.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {filteredLoans.length === 0 && (
+          <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+            <Banknote className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+            <p className="font-bold text-slate-700 text-sm">No loan records match the filter.</p>
+          </div>
+        )}
       </div>
 
-      {/* Disbursement Modal */}
+      {/* Loan Disbursement Modal */}
       {isDisburseModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 my-8">
-            <div className="flex justify-between items-center pb-4 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            onClick={() => setIsDisburseModalOpen(false)}
+          />
+          {/* Modal Card */}
+          <div className="relative bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Disburse Loan Capital</h3>
                 <p className="text-xs text-slate-500">
@@ -422,31 +338,31 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
               </div>
               <button
                 onClick={() => setIsDisburseModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="my-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 {errorMsg}
               </div>
             )}
 
-            <form onSubmit={handleDisburseSubmit} className="space-y-4 mt-4">
+            <form onSubmit={handleDisburseSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Select Beneficiary *</label>
                 {eligibleBeneficiaries.length === 0 ? (
-                  <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                  <p className="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl border border-amber-200 font-medium">
                     All registered beneficiaries currently have active loans. Please register a new beneficiary first.
                   </p>
                 ) : (
                   <select
                     value={selectedBeneficiaryId}
                     onChange={(e) => setSelectedBeneficiaryId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-blue-600 outline-none cursor-pointer"
                   >
                     {eligibleBeneficiaries.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -464,7 +380,7 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
                     type="number"
                     value={principal}
                     onChange={(e) => setPrincipal(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-amber-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-blue-600 outline-none"
                   />
                 </div>
 
@@ -474,7 +390,7 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
                     type="number"
                     value={tenureMonths}
                     onChange={(e) => setTenureMonths(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-amber-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-blue-600 outline-none"
                   />
                 </div>
 
@@ -484,19 +400,19 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
                     type="number"
                     value={gracePeriodDays}
                     onChange={(e) => setGracePeriodDays(Number(e.target.value))}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-amber-500 outline-none"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 font-bold focus:ring-2 focus:ring-blue-600 outline-none"
                   />
                 </div>
               </div>
 
-              {/* Instant Schedule Preview */}
+              {/* Schedule Preview */}
               {selectedBeneficiaryId && previewSchedule.length > 0 && (
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-xs font-bold text-slate-800">
                       Amortization Schedule Preview (EMI: {formatNGN(principal / tenureMonths)}/mo)
                     </span>
-                    <span className="text-[10px] text-slate-500">14-Day Grace Period Included</span>
+                    <span className="text-[10px] text-slate-500 font-medium">14-Day Grace Period Included</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
@@ -515,14 +431,14 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDisburseModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={eligibleBeneficiaries.length === 0}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md disabled:bg-slate-300"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md disabled:bg-slate-300 cursor-pointer"
                 >
                   Confirm Disbursement ({formatNGN(principal)})
                 </button>
@@ -531,6 +447,73 @@ export const LoanPortfolio: React.FC<LoanPortfolioProps> = ({
           </div>
         </div>
       )}
+
+      {/* ---- Post-Disbursement WhatsApp Confirmation ---- */}
+      {disbursedLoan && disbursedBeneficiary && (() => {
+        const msg = disbursementWhatsAppMessage(disbursedBeneficiary, disbursedLoan);
+        const waUrl = buildWhatsAppUrl(msg, disbursedBeneficiary.phone);
+        const handleCopy = async () => {
+          try { await navigator.clipboard.writeText(msg); } catch { /* ignore */ }
+          setWaCopied(true);
+          setTimeout(() => setWaCopied(false), 2500);
+        };
+        return (
+          <div
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm animate-fadeIn"
+            onClick={() => { setDisbursedLoan(null); setDisbursedBeneficiary(null); }}
+          >
+            <div className="flex min-h-full items-center justify-center p-4">
+              <div
+                className="relative bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-emerald-200 z-10"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="text-center mb-5">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center mx-auto mb-3">
+                    <Building2 className="w-7 h-7 text-emerald-600" />
+                  </div>
+                  <h3 className="text-base font-black text-slate-900">Disbursement Confirmed</h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    <span className="font-bold text-emerald-700">{formatNGN(disbursedLoan.amount)}</span> disbursed to{' '}
+                    <span className="font-bold">{disbursedBeneficiary.name}</span> via Bank Transfer.
+                  </p>
+                </div>
+
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 text-[11px] text-slate-600 leading-relaxed max-h-36 overflow-y-auto font-mono whitespace-pre-wrap">
+                  {msg}
+                </div>
+
+                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-2 text-center">
+                  Send Disbursement Notice to Beneficiary
+                </p>
+                <div className="flex gap-2">
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#25D366] hover:bg-[#1ebe59] text-white font-bold text-xs rounded-xl shadow transition-colors cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    WhatsApp
+                  </a>
+                  <button
+                    onClick={handleCopy}
+                    className="flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                  >
+                    {waCopied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    {waCopied ? 'Copied!' : 'Copy'}
+                  </button>
+                  <button
+                    onClick={() => { setDisbursedLoan(null); setDisbursedBeneficiary(null); }}
+                    className="flex items-center gap-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
