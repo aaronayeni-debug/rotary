@@ -77,6 +77,7 @@ export const RepaymentLedger: React.FC<RepaymentLedgerProps> = ({
 
   const openPaymentModal = (repayment: Repayment, loan: Loan) => {
     setSelectedRepayment({ repayment, loan });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     const remainingDue = repayment.amountDue - repayment.amountPaid;
     setPaymentAmount(remainingDue > 0 ? remainingDue : repayment.amountDue);
     setPaymentMethod('Bank Transfer');
@@ -275,14 +276,14 @@ export const RepaymentLedger: React.FC<RepaymentLedgerProps> = ({
 
       {/* Record Payment Modal */}
       {selectedRepayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 animate-fadeIn">
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            className="fixed inset-0"
             onClick={() => setSelectedRepayment(null)}
           />
           {/* Modal Card */}
-          <div className="relative bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4">
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Record Installment Payment</h3>

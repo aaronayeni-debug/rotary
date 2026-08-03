@@ -45,6 +45,7 @@ export const BeneficiaryList: React.FC<BeneficiaryListProps> = ({
   useEffect(() => {
     if (autoOpenRegisterModal) {
       setIsRegisterModalOpen(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [autoOpenRegisterModal]);
 
@@ -154,7 +155,10 @@ export const BeneficiaryList: React.FC<BeneficiaryListProps> = ({
         </div>
 
         <button
-          onClick={() => setIsRegisterModalOpen(true)}
+          onClick={() => {
+            setIsRegisterModalOpen(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
           className="w-full md:w-auto bg-[#00246B] hover:bg-blue-900 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-xs cursor-pointer min-h-[44px]"
         >
           <Plus className="w-4 h-4 text-amber-400" />
@@ -344,7 +348,10 @@ export const BeneficiaryList: React.FC<BeneficiaryListProps> = ({
                   </button>
                 ) : (
                   <button
-                    onClick={() => setSelectedBeneficiary(b)}
+                    onClick={() => {
+                      setSelectedBeneficiary(b);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                     className="py-2 px-3 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition-all cursor-pointer min-h-[38px]"
                   >
                     Profile
@@ -366,12 +373,12 @@ export const BeneficiaryList: React.FC<BeneficiaryListProps> = ({
       {/* Registration Modal Overlay */}
       {isRegisterModalOpen && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-2 sm:p-6 animate-fadeIn"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-6 pt-4 sm:pt-8 animate-fadeIn"
           onClick={handleCloseRegisterModal}
         >
           {/* Modal Content Card */}
           <div
-            className="relative bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 z-10 flex flex-col my-auto max-h-[85vh] sm:max-h-[88vh] text-left overflow-hidden"
+            className="relative bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 z-10 flex flex-col mb-6 text-left overflow-hidden max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
 
@@ -557,14 +564,14 @@ export const BeneficiaryList: React.FC<BeneficiaryListProps> = ({
 
       {/* Beneficiary Profile Details Modal */}
       {selectedBeneficiary && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-4 sm:pt-10 pb-6 px-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-4 pt-6 sm:pt-10 animate-fadeIn">
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            className="fixed inset-0"
             onClick={() => setSelectedBeneficiary(null)}
           />
           {/* Card */}
-          <div className="relative bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="relative bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 z-10 space-y-4 mb-6">
             <div className="flex justify-between items-start pb-3 border-b border-slate-100">
               <div>
                 <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-md border border-amber-200">
