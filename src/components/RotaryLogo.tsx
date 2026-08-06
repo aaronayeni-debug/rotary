@@ -17,7 +17,7 @@ export const RotaryLogo: React.FC<RotaryLogoProps> = ({ className = 'h-10 w-auto
 
   return (
     <img
-      src="/assets/rotarylekki.png"
+      src="/assets/rotarylekki1.png"
       onError={() => setImgError(true)}
       alt="Rotary Club of Lekki Phase 1"
       className={`${className} object-contain`}
